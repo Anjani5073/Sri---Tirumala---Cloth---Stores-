@@ -11,3 +11,5 @@ binding = "ASSETS"
 binding = "DB"
 database_name = "stcs-products-db"
 database_id = "2df7d55d-3c13-473b-9e23-e6be59ddd02b"
+[vars]
+ADMIN_USERNAME = "STCS Admin"
