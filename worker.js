@@ -471,6 +471,7 @@ data.price,
 data.description || "",
 data.image_url || null,
 id
+).run();
 
             return Response.json({ success: true });
           }
