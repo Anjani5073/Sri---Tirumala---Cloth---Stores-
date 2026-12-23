@@ -34,6 +34,35 @@ section{padding:70px 0}.heading{text-align:center;margin:0 auto 34px;max-width:6
 footer{background:var(--wine);color:#fff1dc;padding:25px 0;font:13px Arial}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
 @media(max-width:800px){nav{display:none}.hero-grid,.about-grid{grid-template-columns:1fr}.hero-art{height:285px;border-radius:130px 130px 10px 10px}.cards{grid-template-columns:repeat(2,1fr)}.benefit-grid{grid-template-columns:repeat(2,1fr)}.contact{grid-template-columns:1fr}.nav{min-height:72px}.brand{font-size:19px}.temple{width:43px;height:43px}}
 @media(max-width:430px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.swatch{height:150px}.topin{font-size:11px}.hero{padding:48px 0}}
+ .products-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:17px;
+}
+.product-card{
+  background:#fff;
+  border:1px solid #ead8c0;
+  border-radius:12px;
+  padding:18px;
+  text-align:center;
+  box-shadow:0 8px 22px #391c1b0b;
+}
+.product-card h3{
+  color:var(--wine);
+  font-size:20px;
+  font-weight:normal;
+}
+.product-price{
+  color:var(--wine);
+  font:bold 18px Arial;
+}
+.product-category{
+  color:var(--muted);
+  font:13px Arial;
+}
+@media(max-width:800px){
+  .products-grid{grid-template-columns:repeat(2,1fr)}
+}
 </style>
  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
