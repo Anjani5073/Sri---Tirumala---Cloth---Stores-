@@ -177,18 +177,14 @@ function addVariantRow() {
   const row = document.createElement("div");
   row.style.cssText = "border:1px solid #ddd;padding:12px;margin:12px 0;border-radius:8px";
 
-  row.innerHTML = `
-    <label>Colour Name</label>
-    <input class="variant-color" placeholder="Example: Blue" required>
-
-    <label>Colour Photo</label>
-    <input class="variant-image" type="file" accept="image/*">
-
-    <label>Sizes and Quantities</label>
-    <input class="variant-sizes" placeholder="Example: S:5, M:10, L:8">
-
-    <button type="button" class="secondary remove-variant">Remove Colour</button>
-  `;
+ row.innerHTML =
+    '<label>Colour Name</label>' +
+    '<input class="variant-color" placeholder="Example: Blue" required>' +
+    '<label>Colour Photo</label>' +
+    '<input class="variant-image" type="file" accept="image/*">' +
+    '<label>Sizes and Quantities</label>' +
+    '<input class="variant-sizes" placeholder="Example: S:5, M:10, L:8">' +
+    '<button type="button" class="secondary remove-variant">Remove Colour</button>';
 
   row.querySelector(".remove-variant").addEventListener("click", () => {
     row.remove();
