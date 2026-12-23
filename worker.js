@@ -25,15 +25,15 @@ async function sign(value, password) {
 async function isLoggedIn(request, env) {
   const cookie = request.headers.get("Cookie") || "";
   const match = cookie.match(/STCS_SESSION=([^;]+)/);
-
   if (!match) return false;
 
   const parts = match[1].split(".");
   if (parts.length !== 2) return false;
 
   const [expiry, signature] = parts;
-  if (!/^\d+$/.test(expiry)) return false;
-  if (Number(expiry) < Date.now()) return false;
+  if (!/^\d+$/.test(expiry) || Number(expiry) < Date.now()) {
+    return false;
+  }
 
   const expected = await sign(expiry, env.ADMIN_PASSWORD);
   return signature === expected;
@@ -43,72 +43,235 @@ function loginPage() {
   return new Response(`<!DOCTYPE html>
 <html>
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>STCS Admin Login</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f7f1e8;
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      margin: 0;
-    }
-    .login {
-      background: white;
-      padding: 30px;
-      border-radius: 12px;
-      width: min(320px, 80%);
-      box-shadow: 0 4px 18px #0002;
-    }
-    h2 { color: #70252d; text-align: center; }
-    input, button {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 12px;
-      margin: 9px 0;
-      border-radius: 6px;
-      border: 1px solid #ccc;
-    }
-    button {
-      background: #70252d;
-      color: white;
-      cursor: pointer;
-      border: 0;
-    }
-    #message { color: #b00020; text-align: center; }
-  </style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STCS Admin Login</title>
+<style>
+body{font-family:Arial;background:#f7f1e8;display:grid;place-items:center;min-height:100vh;margin:0}
+.login{background:white;padding:30px;border-radius:12px;width:min(320px,80%);box-shadow:0 4px 18px #0002}
+h2{color:#70252d;text-align:center}
+input,button{box-sizing:border-box;width:100%;padding:12px;margin:9px 0;border-radius:6px;border:1px solid #ccc}
+button{background:#70252d;color:white;cursor:pointer;border:0}
+#message{color:#b00020;text-align:center}
+</style>
 </head>
 <body>
-  <div class="login">
-    <h2>STCS Admin</h2>
-    <form id="loginForm">
-      <input name="username" placeholder="Username" required>
-      <input name="password" type="password" placeholder="Password" required>
-      <button type="submit">Login</button>
-    </form>
-    <p id="message"></p>
-  </div>
-  <script>
-    document.getElementById("loginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const form = new FormData(e.target);
-      const response = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: form.get("username"),
-          password: form.get("password")
-        })
-      });
-      const result = await response.json();
-      if (result.success) {
-        location.href = "/admin";
-      } else {
-        document.getElementById("message").textContent = "Incorrect username or password.";
-      }
-    });
-  </script>
+<div class="login">
+<h2>STCS Admin</h2>
+<form id="loginForm">
+<input name="username" placeholder="Username" required>
+<input name="password" type="password" placeholder="Password" required>
+<button type="submit">Login</button>
+</form>
+<p id="message"></p>
+</div>
+<script>
+document.getElementById("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const form=new FormData(e.target);
+ const response=await fetch("/api/admin/login",{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   username:form.get("username"),
+   password:form.get("password")
+  })
+ });
+ const result=await response.json();
+ if(result.success) location.href="/admin";
+ else document.getElementById("message").textContent="Incorrect username or password.";
+});
+</script>
+</body>
+</html>`, {
+    headers: { "Content-Type": "text/html; charset=UTF-8" }
+  });
+}
+
+function dashboardPage() {
+  return new Response(`<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STCS Product Dashboard</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#f7f1e8;margin:0;color:#333}
+header{background:#70252d;color:white;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h2{margin:0;font-size:21px}
+button{border:0;border-radius:6px;padding:11px 16px;cursor:pointer;background:#70252d;color:white}
+.logout{background:white;color:#70252d}
+main{max-width:1050px;margin:25px auto;padding:0 15px}
+.panel{background:white;padding:22px;border-radius:10px;margin-bottom:22px;box-shadow:0 2px 10px #0001}
+h3{color:#70252d;margin-top:0}
+form{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ccc;border-radius:6px;font:inherit}
+textarea{grid-column:1/-1;min-height:75px}
+.actions{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+.secondary{background:#777}
+#message{margin-top:12px;color:#276738}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{padding:11px;border-bottom:1px solid #ddd;text-align:left}
+th{background:#f3e9df;color:#70252d}
+.small{padding:7px 10px;margin:2px}
+.delete{background:#a52b2b}
+@media(max-width:600px){form{grid-template-columns:1fr}textarea,.actions{grid-column:1}header h2{font-size:17px}}
+</style>
+</head>
+<body>
+<header>
+<h2>STCS Admin Dashboard</h2>
+<button class="logout" id="logout">Logout</button>
+</header>
+<main>
+<section class="panel">
+<h3 id="formTitle">Add New Product</h3>
+<form id="productForm">
+<input id="name" placeholder="Product name" required>
+<select id="category" required>
+<option value="">Select main category</option>
+<option>Men's Wear</option>
+<option>Women's Wear</option>
+<option>Home & Essentials</option>
+<option>Other Products</option>
+</select>
+<input id="type" placeholder="Product type (e.g. Sarees, Shirting)" required>
+<input id="price" type="number" min="0" step="0.01" placeholder="Price in ₹" required>
+<textarea id="description" placeholder="Product description (optional)"></textarea>
+<div class="actions">
+<button type="submit" id="saveButton">Add Product</button>
+<button type="button" class="secondary" id="cancelEdit" hidden>Cancel Edit</button>
+</div>
+</form>
+<p id="message"></p>
+</section>
+<section class="panel">
+<h3>Products</h3>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>ID</th><th>Product</th><th>Category</th><th>Type</th><th>Price</th><th>Actions</th></tr>
+</thead>
+<tbody id="products">
+<tr><td colspan="6">Loading products...</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+<script>
+let editingId=null;
+const el=id=>document.getElementById(id);
+const message=el("message");
+
+async function api(path,options={}){
+ const response=await fetch(path,options);
+ if(response.status===401){location.href="/admin";throw new Error("Please log in again.");}
+ const data=await response.json();
+ if(!response.ok) throw new Error(data.error||"Something went wrong.");
+ return data;
+}
+
+function resetForm(){
+ editingId=null;
+ el("productForm").reset();
+ el("formTitle").textContent="Add New Product";
+ el("saveButton").textContent="Add Product";
+ el("cancelEdit").hidden=true;
+}
+
+async function loadProducts(){
+ try{
+  const data=await api("/api/products");
+  const tbody=el("products");
+  tbody.replaceChildren();
+
+  if(!data.products.length){
+   const row=document.createElement("tr");
+   const cell=document.createElement("td");
+   cell.colSpan=6;
+   cell.textContent="No products added yet.";
+   row.appendChild(cell);
+   tbody.appendChild(row);
+   return;
+  }
+
+  data.products.forEach(product=>{
+   const row=document.createElement("tr");
+   [product.id,product.name,product.category,product.product_type,"₹"+Number(product.price).toFixed(2)].forEach(value=>{
+    const cell=document.createElement("td");
+    cell.textContent=value ?? "";
+    row.appendChild(cell);
+   });
+
+   const actions=document.createElement("td");
+   const edit=document.createElement("button");
+   edit.textContent="Edit";
+   edit.className="small";
+   edit.addEventListener("click",()=>{
+    editingId=product.id;
+    el("name").value=product.name;
+    el("category").value=product.category;
+    el("type").value=product.product_type;
+    el("price").value=product.price;
+    el("description").value=product.description||"";
+    el("formTitle").textContent="Edit Product";
+    el("saveButton").textContent="Update Product";
+    el("cancelEdit").hidden=false;
+    window.scrollTo({top:0,behavior:"smooth"});
+   });
+
+   const del=document.createElement("button");
+   del.textContent="Delete";
+   del.className="small delete";
+   del.addEventListener("click",async()=>{
+    if(!confirm("Are you sure you want to delete this product?"))return;
+    try{
+     await api("/api/products/"+product.id,{method:"DELETE"});
+     message.textContent="Product deleted successfully.";
+     await loadProducts();
+    }catch(error){message.textContent=error.message;}
+   });
+
+   actions.append(edit,del);
+   row.appendChild(actions);
+   tbody.appendChild(row);
+  });
+ }catch(error){message.textContent=error.message;}
+}
+
+el("productForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ message.textContent="Saving product...";
+ const product={
+  name:el("name").value.trim(),
+  category:el("category").value,
+  product_type:el("type").value.trim(),
+  price:Number(el("price").value),
+  description:el("description").value.trim()
+ };
+
+ try{
+  await api(editingId?"/api/products/"+editingId:"/api/products",{
+   method:editingId?"PUT":"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify(product)
+  });
+  message.textContent=editingId?"Product updated successfully.":"Product added successfully.";
+  resetForm();
+  await loadProducts();
+ }catch(error){message.textContent=error.message;}
+});
+
+el("cancelEdit").addEventListener("click",resetForm);
+
+el("logout").addEventListener("click",async()=>{
+ await fetch("/api/admin/logout",{method:"POST"});
+ location.href="/admin";
+});
+
+loadProducts();
+</script>
 </body>
 </html>`, {
     headers: { "Content-Type": "text/html; charset=UTF-8" }
@@ -118,18 +281,6 @@ function loginPage() {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-
-    if (url.pathname === "/api/test-db") {
-      try {
-        const result = await env.DB
-          .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-          .all();
-
-        return Response.json({ success: true, tables: result.results });
-      } catch (error) {
-        return Response.json({ success: false, error: error.message }, { status: 500 });
-      }
-    }
 
     if (url.pathname === "/api/admin/login" && request.method === "POST") {
       try {
@@ -167,27 +318,85 @@ export default {
       });
     }
 
-    if (url.pathname === "/admin" || url.pathname === "/admin/") {
-      if (await isLoggedIn(request, env)) {
-        return new Response(`<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>STCS Admin</title>
-</head>
-<body style="font-family:Arial;text-align:center;padding:50px;background:#f7f1e8">
-  <h1 style="color:#70252d">Welcome to STCS Admin</h1>
-  <p>Your private admin login is working successfully.</p>
-  <p>Next, we will add product management.</p>
-  <button onclick="fetch('/api/admin/logout',{method:'POST'}).then(()=>location.href='/admin')">
-    Logout
-  </button>
-</body>
-</html>`, {
-          headers: { "Content-Type": "text/html; charset=UTF-8" }
-        });
+    if (url.pathname.startsWith("/api/products")) {
+      if (!(await isLoggedIn(request, env))) {
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
       }
 
+      try {
+        if (url.pathname === "/api/products" && request.method === "GET") {
+          const result = await env.DB.prepare(
+            "SELECT id, name, category, product_type, price, description, image_url, created_at FROM products ORDER BY id DESC"
+          ).all();
+
+          return Response.json({ products: result.results });
+        }
+
+        if (url.pathname === "/api/products" && request.method === "POST") {
+          const data = await request.json();
+
+          if (!data.name?.trim() || !data.category?.trim() || !data.product_type?.trim() || !Number.isFinite(data.price) || data.price < 0) {
+            return Response.json({ error: "Enter a valid name, category, product type and price." }, { status: 400 });
+          }
+
+          const result = await env.DB.prepare(
+            "INSERT INTO products (name, category, product_type, price, description) VALUES (?, ?, ?, ?, ?)"
+          ).bind(
+            data.name.trim(),
+            data.category.trim(),
+            data.product_type.trim(),
+            data.price,
+            data.description || ""
+          ).run();
+
+          return Response.json({ success: true, id: result.meta.last_row_id });
+        }
+
+        const match = url.pathname.match(/^\/api\/products\/(\d+)$/);
+
+        if (match) {
+          const id = Number(match[1]);
+
+          if (request.method === "PUT") {
+            const data = await request.json();
+
+            if (!data.name?.trim() || !data.category?.trim() || !data.product_type?.trim() || !Number.isFinite(data.price) || data.price < 0) {
+              return Response.json({ error: "Enter valid product details." }, { status: 400 });
+            }
+
+            await env.DB.prepare(
+              "UPDATE products SET name=?, category=?, product_type=?, price=?, description=? WHERE id=?"
+            ).bind(
+              data.name.trim(),
+              data.category.trim(),
+              data.product_type.trim(),
+              data.price,
+              data.description || "",
+              id
+            ).run();
+
+            return Response.json({ success: true });
+          }
+
+          if (request.method === "DELETE") {
+            await env.DB.prepare(
+              "DELETE FROM products WHERE id=?"
+            ).bind(id).run();
+
+            return Response.json({ success: true });
+          }
+        }
+
+        return Response.json({ error: "Not found" }, { status: 404 });
+      } catch {
+        return Response.json({ error: "Database operation failed." }, { status: 500 });
+      }
+    }
+
+    if (url.pathname === "/admin" || url.pathname === "/admin/") {
+      if (await isLoggedIn(request, env)) {
+        return dashboardPage();
+      }
       return loginPage();
     }
 
