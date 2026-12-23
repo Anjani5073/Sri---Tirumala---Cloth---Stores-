@@ -140,6 +140,11 @@ th{background:#f3e9df;color:#70252d}
   Product Photo
   <input id="productImage" type="file" accept="image/*">
 </label>
+<div style="grid-column:1/-1;border:1px solid #ead8c0;padding:15px;border-radius:8px">
+  <h3>Product Colours & Sizes</h3>
+  <div id="variantsContainer"></div>
+  <button type="button" id="addVariant">+ Add Another Colour</button>
+</div>
 <textarea id="description" placeholder="Product description (optional)"></textarea>
 <div class="actions">
 <button type="submit" id="saveButton">Add Product</button>
@@ -166,6 +171,33 @@ th{background:#f3e9df;color:#70252d}
 let editingId=null;
 const el=id=>document.getElementById(id);
 const message=el("message");
+function addVariantRow() {
+  const container = el("variantsContainer");
+
+  const row = document.createElement("div");
+  row.style.cssText = "border:1px solid #ddd;padding:12px;margin:12px 0;border-radius:8px";
+
+  row.innerHTML = `
+    <label>Colour Name</label>
+    <input class="variant-color" placeholder="Example: Blue" required>
+
+    <label>Colour Photo</label>
+    <input class="variant-image" type="file" accept="image/*">
+
+    <label>Sizes and Quantities</label>
+    <input class="variant-sizes" placeholder="Example: S:5, M:10, L:8">
+
+    <button type="button" class="secondary remove-variant">Remove Colour</button>
+  `;
+
+  row.querySelector(".remove-variant").addEventListener("click", () => {
+    row.remove();
+  });
+
+  container.appendChild(row);
+}
+
+el("addVariant").addEventListener("click", addVariantRow);
 
 async function api(path,options={}){
  const response=await fetch(path,options);
