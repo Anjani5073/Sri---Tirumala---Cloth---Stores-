@@ -318,12 +318,19 @@ export default {
       });
     }
 
-    if (url.pathname.startsWith("/api/products")) {
-      if (!(await isLoggedIn(request, env))) {
-        return Response.json({ error: "Unauthorized" }, { status: 401 });
-      }
+   if (url.pathname.startsWith("/api/products")) {
+  try {
+    if (url.pathname === "/api/products" && request.method === "GET") {
+      const result = await env.DB.prepare(
+        "SELECT id, name, category, product_type, price, description, image_url, created_at FROM products ORDER BY id DESC"
+      ).all();
 
-      try {
+      return Response.json({ products: result.results });
+    }
+
+    if (!(await isLoggedIn(request, env))) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
         if (url.pathname === "/api/products" && request.method === "GET") {
           const result = await env.DB.prepare(
             "SELECT id, name, category, product_type, price, description, image_url, created_at FROM products ORDER BY id DESC"
