@@ -455,28 +455,27 @@ export default {
         if (match) {
           const id = Number(match[1]);
 
-          if (request.method === "PUT") {
-            const data = await request.json();
+         if (request.method === "PUT") {
+  const data = await request.json();
 
-            if (!data.name?.trim() || !data.category?.trim() || !data.product_type?.trim() || !Number.isFinite(data.price) || data.price < 0) {
-              return Response.json({ error: "Enter valid product details." }, { status: 400 });
-            }
+  if (!data.name?.trim() || !data.category?.trim() || !data.product_type?.trim() || !Number.isFinite(data.price) || data.price < 0) {
+    return Response.json({ error: "Enter valid product details." }, { status: 400 });
+  }
 
-            await env.DB.prepare(
-              "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url) WHERE id=?"
-         data.name.trim(),
-data.category.trim(),
-data.product_type.trim(),
-data.price,
-data.description || "",
-data.image_url || null,
-id
-).run();
+  await env.DB.prepare(
+    "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url) WHERE id=?"
+  ).bind(
+    data.name.trim(),
+    data.category.trim(),
+    data.product_type.trim(),
+    data.price,
+    data.description || "",
+    data.image_url || null,
+    id
+  ).run();
 
-            return Response.json({ success: true });
-          }
-
-          if (request.method === "DELETE") {
+  return Response.json({ success: true });
+}
             await env.DB.prepare(
               "DELETE FROM products WHERE id=?"
             ).bind(id).run();
