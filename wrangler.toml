@@ -11,5 +11,8 @@ binding = "ASSETS"
 binding = "DB"
 database_name = "stcs-products-db"
 database_id = "2df7d55d-3c13-473b-9e23-e6be59ddd02b"
+[[kv_namespaces]]
+binding = "PRODUCT_IMAGES"
+id = "46feaa63ecee491d90e07d3b24ef7bc2"
 [vars]
 ADMIN_USERNAME = "STCS Admin"
