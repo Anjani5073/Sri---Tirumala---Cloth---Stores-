@@ -406,20 +406,20 @@ export default {
     const imageMatch = url.pathname.match(/^\/api\/images\/([a-f0-9-]+)$/i);
 
     if (imageMatch && request.method === "GET") {
-      const image = await env.PRODUCT_IMAGES.get(imageMatch[1], { type: "text", withMetadata: true });
+     const image = await env.PRODUCT_IMAGES.getWithMetadata(imageMatch[1], "text");
 
-      if (!image) {
-        return new Response("Image not found.", { status: 404 });
-      }
+if (!image || !image.value) {
+  return new Response("Image not found.", { status: 404 });
+}
 
-      const bytes = Uint8Array.from(atob(image.value), c => c.charCodeAt(0));
+const bytes = Uint8Array.from(atob(image.value), c => c.charCodeAt(0));
 
-      return new Response(bytes, {
-        headers: {
-          "Content-Type": image.metadata?.contentType || "image/jpeg",
-          "Cache-Control": "public, max-age=86400"
-        }
-      });
+return new Response(bytes, {
+  headers: {
+    "Content-Type": image.metadata?.contentType || "image/jpeg",
+    "Cache-Control": "public, max-age=86400"
+  }
+});
     }
 
     if (url.pathname.startsWith("/api/products")) {
