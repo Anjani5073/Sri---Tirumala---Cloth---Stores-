@@ -319,30 +319,84 @@ async function loadProducts() {
     message.textContent = error.message;
   }
 }
-el("productForm").addEventListener("submit",async event=>{
- event.preventDefault();
- message.textContent="Saving product...";
-const product={
-  name:el("name").value.trim(),
-  category:el("category").value,
-  product_type:el("type").value.trim(),
-  price:Number(el("price").value),
-  description:el("description").value.trim(),
-  image_url:el("productImage").files[0]
-    ? await uploadProductImage(el("productImage").files[0])
-    : null
-};
+el("productForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  message.textContent = "Saving product...";
 
- try{
-  await api(editingId?"/api/products/"+editingId:"/api/products",{
-   method:editingId?"PUT":"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify(product)
-  });
-  message.textContent=editingId?"Product updated successfully.":"Product added successfully.";
-  resetForm();
-  await loadProducts();
- }catch(error){message.textContent=error.message;}
+  try {
+    const colors = [];
+
+    const variantRows = document.querySelectorAll("#variantsContainer > div");
+
+    for (const row of variantRows) {
+      const colorName = row.querySelector(".variant-color").value.trim();
+      const imageFile = row.querySelector(".variant-image").files[0];
+      const sizesText = row.querySelector(".variant-sizes").value.trim();
+
+      if (!colorName) {
+        throw new Error("Please enter a colour name.");
+      }
+
+      let imageUrl = null;
+
+      if (imageFile) {
+        imageUrl = await uploadProductImage(imageFile);
+      }
+
+      const sizes = [];
+
+      if (sizesText) {
+        const entries = sizesText.split(",");
+
+        for (const entry of entries) {
+          const parts = entry.split(":");
+
+          if (parts.length !== 2 || !parts[0].trim() || !/^\d+$/.test(parts[1].trim())) {
+            throw new Error("Enter sizes like S:5, M:10, L:8.");
+          }
+
+          sizes.push({
+            size_name: parts[0].trim(),
+            quantity: Number(parts[1].trim())
+          });
+        }
+      }
+
+      colors.push({
+        color_name: colorName,
+        image_url: imageUrl,
+        sizes: sizes
+      });
+    }
+
+    const product = {
+      name: el("name").value.trim(),
+      category: el("category").value,
+      product_type: el("type").value.trim(),
+      price: Number(el("price").value),
+      description: el("description").value.trim(),
+      image_url: el("productImage").files[0]
+        ? await uploadProductImage(el("productImage").files[0])
+        : null,
+      colors: colors
+    };
+
+    await api(editingId ? "/api/products/" + editingId : "/api/products", {
+      method: editingId ? "PUT" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(product)
+    });
+
+    message.textContent = editingId
+      ? "Product updated successfully."
+      : "Product added successfully.";
+
+    resetForm();
+    await loadProducts();
+
+  } catch (error) {
+    message.textContent = error.message;
+  }
 });
 
 el("cancelEdit").addEventListener("click",resetForm);
@@ -450,82 +504,167 @@ return new Response(bytes, {
 });
     }
 
-    if (url.pathname.startsWith("/api/products")) {
-      try {
-        if (url.pathname === "/api/products" && request.method === "GET") {
-          const result = await env.DB.prepare(
-            "SELECT id, name, category, product_type, price, description, image_url, created_at FROM products ORDER BY id DESC"
-          ).all();
+   
+if (url.pathname.startsWith("/api/products")) {
+  try {
+    // GET: Products with colours, photos, sizes and quantities
+    if (url.pathname === "/api/products" && request.method === "GET") {
+      const result = await env.DB.prepare(
+        "SELECT id, name, category, product_type, price, description, image_url, created_at FROM products ORDER BY id DESC"
+      ).all();
 
-          return Response.json({ products: result.results });
+      const products = await Promise.all(result.results.map(async product => {
+        const colorResult = await env.DB.prepare(
+          "SELECT id, color_name, image_url FROM product_colors WHERE product_id=?"
+        ).bind(product.id).all();
+
+        const colors = await Promise.all(colorResult.results.map(async color => {
+          const sizeResult = await env.DB.prepare(
+            "SELECT id, size_name, quantity FROM product_sizes WHERE color_id=?"
+          ).bind(color.id).all();
+
+          return { ...color, sizes: sizeResult.results };
+        }));
+
+        return { ...product, colors };
+      }));
+
+      return Response.json({ products });
+    }
+
+    if (!(await isLoggedIn(request, env))) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // Save colour and size information
+    async function saveVariants(productId, variants) {
+      for (const color of variants) {
+        if (!color.color_name?.trim()) {
+          throw new Error("Every colour needs a name.");
         }
 
-        if (!(await isLoggedIn(request, env))) {
-          return Response.json({ error: "Unauthorized" }, { status: 401 });
-        }
+        const result = await env.DB.prepare(
+          "INSERT INTO product_colors (product_id, color_name, image_url) VALUES (?, ?, ?)"
+        ).bind(
+          productId,
+          color.color_name.trim(),
+          color.image_url || null
+        ).run();
 
-        if (url.pathname === "/api/products" && request.method === "POST") {
-          const data = await request.json();
+        const colorId = result.meta.last_row_id;
 
-          if (!data.name?.trim() || !data.category?.trim() || !data.product_type?.trim() || !Number.isFinite(data.price) || data.price < 0) {
-            return Response.json({ error: "Enter a valid name, category, product type and price." }, { status: 400 });
+        for (const size of (color.sizes || [])) {
+          if (!size.size_name?.trim() || !Number.isInteger(size.quantity) || size.quantity < 0) {
+            throw new Error("Enter valid sizes and quantities.");
           }
 
-          const result = await env.DB.prepare(
-            "INSERT INTO products (name, category, product_type, price, description, image_url) VALUES (?, ?, ?, ?, ?, ?)"
+          await env.DB.prepare(
+            "INSERT INTO product_sizes (color_id, size_name, quantity) VALUES (?, ?, ?)"
           ).bind(
-            data.name.trim(),
-            data.category.trim(),
-            data.product_type.trim(),
-            data.price,
-            data.description || "",
-            data.image_url || null
+            colorId,
+            size.size_name.trim(),
+            size.quantity
           ).run();
-
-          return Response.json({ success: true, id: result.meta.last_row_id });
         }
-
-        const match = url.pathname.match(/^\/api\/products\/(\d+)$/);
-
-        if (match) {
-          const id = Number(match[1]);
-
-          if (request.method === "PUT") {
-            const data = await request.json();
-
-            if (!data.name?.trim() || !data.category?.trim() || !data.product_type?.trim() || !Number.isFinite(data.price) || data.price < 0) {
-              return Response.json({ error: "Enter valid product details." }, { status: 400 });
-            }
-
-            await env.DB.prepare(
-              "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url) WHERE id=?"
-            ).bind(
-              data.name.trim(),
-              data.category.trim(),
-              data.product_type.trim(),
-              data.price,
-              data.description || "",
-              data.image_url || null,
-              id
-            ).run();
-
-            return Response.json({ success: true });
-          }
-
-          if (request.method === "DELETE") {
-            await env.DB.prepare(
-              "DELETE FROM products WHERE id=?"
-            ).bind(id).run();
-
-            return Response.json({ success: true });
-          }
-        }
-
-        return Response.json({ error: "Not found" }, { status: 404 });
-      } catch (error) {
-        return Response.json({ error: "Database operation failed." }, { status: 500 });
       }
     }
+
+    // POST: Add product
+    if (url.pathname === "/api/products" && request.method === "POST") {
+      const data = await request.json();
+
+      if (!data.name?.trim() || !data.category?.trim() ||
+          !data.product_type?.trim() || !Number.isFinite(data.price) ||
+          data.price < 0) {
+        return Response.json({ error: "Enter valid product details." }, { status: 400 });
+      }
+
+      const result = await env.DB.prepare(
+        "INSERT INTO products (name, category, product_type, price, description, image_url) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(
+        data.name.trim(),
+        data.category.trim(),
+        data.product_type.trim(),
+        data.price,
+        data.description || "",
+        data.image_url || null
+      ).run();
+
+      if (Array.isArray(data.colors)) {
+        await saveVariants(result.meta.last_row_id, data.colors);
+      }
+
+      return Response.json({ success: true, id: result.meta.last_row_id });
+    }
+
+    // Edit or delete one product
+    const match = url.pathname.match(/^\/api\/products\/(\d+)$/);
+
+    if (match) {
+      const id = Number(match[1]);
+
+      if (request.method === "PUT") {
+        const data = await request.json();
+
+        if (!data.name?.trim() || !data.category?.trim() ||
+            !data.product_type?.trim() || !Number.isFinite(data.price) ||
+            data.price < 0) {
+          return Response.json({ error: "Enter valid product details." }, { status: 400 });
+        }
+
+        await env.DB.prepare(
+          "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url) WHERE id=?"
+        ).bind(
+          data.name.trim(),
+          data.category.trim(),
+          data.product_type.trim(),
+          data.price,
+          data.description || "",
+          data.image_url || null,
+          id
+        ).run();
+
+        if (Array.isArray(data.colors)) {
+          await env.DB.prepare(
+            "DELETE FROM product_sizes WHERE color_id IN (SELECT id FROM product_colors WHERE product_id=?)"
+          ).bind(id).run();
+
+          await env.DB.prepare(
+            "DELETE FROM product_colors WHERE product_id=?"
+          ).bind(id).run();
+
+          await saveVariants(id, data.colors);
+        }
+
+        return Response.json({ success: true });
+      }
+
+      if (request.method === "DELETE") {
+        await env.DB.prepare(
+          "DELETE FROM product_sizes WHERE color_id IN (SELECT id FROM product_colors WHERE product_id=?)"
+        ).bind(id).run();
+
+        await env.DB.prepare(
+          "DELETE FROM product_colors WHERE product_id=?"
+        ).bind(id).run();
+
+        await env.DB.prepare(
+          "DELETE FROM products WHERE id=?"
+        ).bind(id).run();
+
+        return Response.json({ success: true });
+      }
+    }
+
+    return Response.json({ error: "Not found" }, { status: 404 });
+
+  } catch (error) {
+    return Response.json(
+      { error: error.message || "Database operation failed." },
+      { status: 500 }
+    );
+  }
+}
 
     if (url.pathname === "/admin" || url.pathname === "/admin/") {
       if (await isLoggedIn(request, env)) {
