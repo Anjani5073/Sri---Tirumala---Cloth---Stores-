@@ -106,4 +106,53 @@ footer{background:var(--wine);color:#fff1dc;padding:25px 0;font:13px Arial}.foot
  <span><a href="https://www.instagram.com/sri_tirumala_cloth_stores/" target="_blank" rel="noopener"><i class="fa-brands fa-instagram"></i> Instagram</a>
   <a href="https://wa.me/919441743923" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
 </span></div></footer>
-</body></html>
+<script>
+async function displayProducts() {
+  const grid = document.getElementById("productsGrid");
+
+  try {
+    const response = await fetch("/api/products");
+
+    if (!response.ok) {
+      throw new Error("Unable to load products");
+    }
+
+    const data = await response.json();
+    grid.replaceChildren();
+
+    if (!data.products || data.products.length === 0) {
+      grid.textContent = "New products will be added soon. Please visit us again.";
+      return;
+    }
+
+    data.products.forEach(product => {
+      const card = document.createElement("article");
+      card.className = "product-card";
+
+      const name = document.createElement("h3");
+      name.textContent = product.name;
+
+      const category = document.createElement("p");
+      category.className = "product-category";
+      category.textContent = product.category + " - " + product.product_type;
+
+      const price = document.createElement("p");
+      price.className = "product-price";
+      price.textContent = "₹" + Number(product.price).toLocaleString("en-IN");
+
+      const description = document.createElement("p");
+      description.textContent = product.description || "";
+
+      card.append(name, category, price, description);
+      grid.appendChild(card);
+    });
+
+  } catch (error) {
+    grid.textContent = "Products are temporarily unavailable. Please try again later.";
+  }
+}
+
+displayProducts();
+</script>
+</body>
+</html>
