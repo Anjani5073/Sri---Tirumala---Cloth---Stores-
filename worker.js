@@ -1,4 +1,3 @@
-
 const encoder = new TextEncoder();
 
 async function sign(value, password) {
@@ -210,74 +209,88 @@ async function uploadProductImage(file) {
 
   return result.image_url;
 }
-function resetForm(){
- editingId=null;
- el("productForm").reset();
- el("formTitle").textContent="Add New Product";
- el("saveButton").textContent="Add Product";
- el("cancelEdit").hidden=true;
+
+function resetForm() {
+  editingId = null;
+  el("productForm").reset();
+  el("formTitle").textContent = "Add New Product";
+  el("saveButton").textContent = "Add Product";
+  el("cancelEdit").hidden = true;
 }
 
-async function loadProducts(){
- try{
-  const data=await api("/api/products");
-  const tbody=el("products");
-  tbody.replaceChildren();
+async function loadProducts() {
+  try {
+    const data = await api("/api/products");
+    const tbody = el("products");
+    tbody.replaceChildren();
 
-  if(!data.products.length){
-   const row=document.createElement("tr");
-   const cell=document.createElement("td");
-   cell.colSpan=6;
-   cell.textContent="No products added yet.";
-   row.appendChild(cell);
-   tbody.appendChild(row);
-   return;
+    if (!data.products.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 6;
+      cell.textContent = "No products added yet.";
+      row.appendChild(cell);
+      tbody.appendChild(row);
+      return;
+    }
+
+    data.products.forEach(product => {
+      const row = document.createElement("tr");
+
+      [
+        product.id,
+        product.name,
+        product.category,
+        product.product_type,
+        "₹" + Number(product.price).toFixed(2)
+      ].forEach(value => {
+        const cell = document.createElement("td");
+        cell.textContent = value ?? "";
+        row.appendChild(cell);
+      });
+
+      const actions = document.createElement("td");
+      const edit = document.createElement("button");
+      edit.textContent = "Edit";
+      edit.className = "small";
+
+      edit.addEventListener("click", () => {
+        editingId = product.id;
+        el("name").value = product.name;
+        el("category").value = product.category;
+        el("type").value = product.product_type;
+        el("price").value = product.price;
+        el("description").value = product.description || "";
+        el("formTitle").textContent = "Edit Product";
+        el("saveButton").textContent = "Update Product";
+        el("cancelEdit").hidden = false;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      const del = document.createElement("button");
+      del.textContent = "Delete";
+      del.className = "small delete";
+
+      del.addEventListener("click", async () => {
+        if (!confirm("Are you sure you want to delete this product?")) return;
+
+        try {
+          await api("/api/products/" + product.id, { method: "DELETE" });
+          message.textContent = "Product deleted successfully.";
+          await loadProducts();
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      });
+
+      actions.append(edit, del);
+      row.appendChild(actions);
+      tbody.appendChild(row);
+    });
+  } catch (error) {
+    message.textContent = error.message;
   }
-
-  data.products.forEach(product=>{
-   const row=document.createElement("tr");
-   [product.id,product.name,product.category,product.product_type,"₹"+Number(product.price).toFixed(2)].forEach(value=>{
-    const cell=document.createElement("td");
-    cell.textContent=value ?? "";
-    row.appendChild(cell);
-   });
-
-   const actions=document.createElement("td");
-   const edit=document.createElement("button");
-   edit.textContent="Edit";
-   edit.className="small";
-   edit.addEventListener("click",()=>{
-    editingId=product.id;
-    el("name").value=product.name;
-    el("category").value=product.category;
-    el("type").value=product.product_type;
-    el("price").value=product.price;
-    el("description").value=product.description||"";
-    el("formTitle").textContent="Edit Product";
-    el("saveButton").textContent="Update Product";
-    el("cancelEdit").hidden=false;
-    window.scrollTo({top:0,behavior:"smooth"});
-   });
-
-   const del=document.createElement("button");
-   del.textContent="Delete";
-   del.className="small delete";
-   del.addEventListener("click",async()=>{
-    if(!confirm("Are you sure you want to delete this product?"))return;
-    try{
-     await api("/api/products/"+product.id,{method:"DELETE"});
-     message.textContent="Product deleted successfully.";
-     await loadProducts();
-    }catch(error){message.textContent=error.message;}
-   });
-
-   actions.append(edit,del);
-   row.appendChild(actions);
-   tbody.appendChild(row);
-  });
- }catch(error){message.textContent=error.message;}
 }
-
 el("productForm").addEventListener("submit",async event=>{
  event.preventDefault();
  message.textContent="Saving product...";
@@ -358,7 +371,7 @@ export default {
         }
       });
     }
-    // Product image upload and display
+
     if (url.pathname === "/api/images" && request.method === "POST") {
       if (!(await isLoggedIn(request, env))) {
         return Response.json({ error: "Please log in." }, { status: 401 });
@@ -408,25 +421,19 @@ export default {
         }
       });
     }
-   if (url.pathname.startsWith("/api/products")) {
-  try {
-    if (url.pathname === "/api/products" && request.method === "GET") {
-      const result = await env.DB.prepare(
-        "SELECT id, name, category, product_type, price, description, image_url, created_at FROM products ORDER BY id DESC"
-      ).all();
 
-      return Response.json({ products: result.results });
-    }
-
-    if (!(await isLoggedIn(request, env))) {
-      return Response.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    if (url.pathname.startsWith("/api/products")) {
+      try {
         if (url.pathname === "/api/products" && request.method === "GET") {
           const result = await env.DB.prepare(
             "SELECT id, name, category, product_type, price, description, image_url, created_at FROM products ORDER BY id DESC"
           ).all();
 
           return Response.json({ products: result.results });
+        }
+
+        if (!(await isLoggedIn(request, env))) {
+          return Response.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         if (url.pathname === "/api/products" && request.method === "POST") {
@@ -438,14 +445,14 @@ export default {
 
           const result = await env.DB.prepare(
             "INSERT INTO products (name, category, product_type, price, description, image_url) VALUES (?, ?, ?, ?, ?, ?)"
-        ).bind(
-  data.name.trim(),
-  data.category.trim(),
-  data.product_type.trim(),
-  data.price,
-  data.description || "",
-  data.image_url || null
-).run();
+          ).bind(
+            data.name.trim(),
+            data.category.trim(),
+            data.product_type.trim(),
+            data.price,
+            data.description || "",
+            data.image_url || null
+          ).run();
 
           return Response.json({ success: true, id: result.meta.last_row_id });
         }
@@ -455,27 +462,29 @@ export default {
         if (match) {
           const id = Number(match[1]);
 
-         if (request.method === "PUT") {
-  const data = await request.json();
+          if (request.method === "PUT") {
+            const data = await request.json();
 
-  if (!data.name?.trim() || !data.category?.trim() || !data.product_type?.trim() || !Number.isFinite(data.price) || data.price < 0) {
-    return Response.json({ error: "Enter valid product details." }, { status: 400 });
-  }
+            if (!data.name?.trim() || !data.category?.trim() || !data.product_type?.trim() || !Number.isFinite(data.price) || data.price < 0) {
+              return Response.json({ error: "Enter valid product details." }, { status: 400 });
+            }
 
-  await env.DB.prepare(
-    "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url) WHERE id=?"
-  ).bind(
-    data.name.trim(),
-    data.category.trim(),
-    data.product_type.trim(),
-    data.price,
-    data.description || "",
-    data.image_url || null,
-    id
-  ).run();
+            await env.DB.prepare(
+              "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url) WHERE id=?"
+            ).bind(
+              data.name.trim(),
+              data.category.trim(),
+              data.product_type.trim(),
+              data.price,
+              data.description || "",
+              data.image_url || null,
+              id
+            ).run();
 
-  return Response.json({ success: true });
-}
+            return Response.json({ success: true });
+          }
+
+          if (request.method === "DELETE") {
             await env.DB.prepare(
               "DELETE FROM products WHERE id=?"
             ).bind(id).run();
@@ -485,7 +494,7 @@ export default {
         }
 
         return Response.json({ error: "Not found" }, { status: 404 });
-      } catch {
+      } catch (error) {
         return Response.json({ error: "Database operation failed." }, { status: 500 });
       }
     }
