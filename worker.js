@@ -137,6 +137,10 @@ th{background:#f3e9df;color:#70252d}
 </select>
 <input id="type" placeholder="Product type (e.g. Sarees, Shirting)" required>
 <input id="price" type="number" min="0" step="0.01" placeholder="Price in ₹" required>
+<label style="grid-column:1/-1">
+  Product Photo
+  <input id="productImage" type="file" accept="image/*">
+</label>
 <textarea id="description" placeholder="Product description (optional)"></textarea>
 <div class="actions">
 <button type="submit" id="saveButton">Add Product</button>
@@ -171,7 +175,41 @@ async function api(path,options={}){
  if(!response.ok) throw new Error(data.error||"Something went wrong.");
  return data;
 }
+async function uploadProductImage(file) {
+  const image = new Image();
+  const reader = new FileReader();
 
+  const dataUrl = await new Promise((resolve, reject) => {
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+  image.src = dataUrl;
+
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = reject;
+  });
+
+  const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  const compressedImage = canvas.toDataURL("image/jpeg", 0.75);
+
+  const result = await api("/api/images", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image: compressedImage })
+  });
+
+  return result.image_url;
+}
 function resetForm(){
  editingId=null;
  el("productForm").reset();
@@ -243,13 +281,16 @@ async function loadProducts(){
 el("productForm").addEventListener("submit",async event=>{
  event.preventDefault();
  message.textContent="Saving product...";
- const product={
+const product={
   name:el("name").value.trim(),
   category:el("category").value,
   product_type:el("type").value.trim(),
   price:Number(el("price").value),
-  description:el("description").value.trim()
- };
+  description:el("description").value.trim(),
+  image_url:el("productImage").files[0]
+    ? await uploadProductImage(el("productImage").files[0])
+    : null
+};
 
  try{
   await api(editingId?"/api/products/"+editingId:"/api/products",{
@@ -317,7 +358,56 @@ export default {
         }
       });
     }
+    // Product image upload and display
+    if (url.pathname === "/api/images" && request.method === "POST") {
+      if (!(await isLoggedIn(request, env))) {
+        return Response.json({ error: "Please log in." }, { status: 401 });
+      }
 
+      try {
+        const data = await request.json();
+        const match = data.image?.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+
+        if (!match) {
+          return Response.json({ error: "Please upload a valid image." }, { status: 400 });
+        }
+
+        const contentType = match[1];
+        const base64 = match[2];
+
+        if (base64.length > 2800000) {
+          return Response.json({ error: "Image is too large. Please use a smaller image." }, { status: 400 });
+        }
+
+        const key = crypto.randomUUID();
+        await env.PRODUCT_IMAGES.put(key, base64, {
+          metadata: { contentType }
+        });
+
+        return Response.json({ success: true, image_url: "/api/images/" + key });
+      } catch {
+        return Response.json({ error: "Image upload failed." }, { status: 500 });
+      }
+    }
+
+    const imageMatch = url.pathname.match(/^\/api\/images\/([a-f0-9-]+)$/i);
+
+    if (imageMatch && request.method === "GET") {
+      const image = await env.PRODUCT_IMAGES.get(imageMatch[1], { type: "text", withMetadata: true });
+
+      if (!image) {
+        return new Response("Image not found.", { status: 404 });
+      }
+
+      const bytes = Uint8Array.from(atob(image.value), c => c.charCodeAt(0));
+
+      return new Response(bytes, {
+        headers: {
+          "Content-Type": image.metadata?.contentType || "image/jpeg",
+          "Cache-Control": "public, max-age=86400"
+        }
+      });
+    }
    if (url.pathname.startsWith("/api/products")) {
   try {
     if (url.pathname === "/api/products" && request.method === "GET") {
@@ -347,14 +437,15 @@ export default {
           }
 
           const result = await env.DB.prepare(
-            "INSERT INTO products (name, category, product_type, price, description) VALUES (?, ?, ?, ?, ?)"
-          ).bind(
-            data.name.trim(),
-            data.category.trim(),
-            data.product_type.trim(),
-            data.price,
-            data.description || ""
-          ).run();
+            "INSERT INTO products (name, category, product_type, price, description, image_url) VALUES (?, ?, ?, ?, ?, ?)"
+        ).bind(
+  data.name.trim(),
+  data.category.trim(),
+  data.product_type.trim(),
+  data.price,
+  data.description || "",
+  data.image_url || null
+).run();
 
           return Response.json({ success: true, id: result.meta.last_row_id });
         }
@@ -372,15 +463,14 @@ export default {
             }
 
             await env.DB.prepare(
-              "UPDATE products SET name=?, category=?, product_type=?, price=?, description=? WHERE id=?"
-            ).bind(
-              data.name.trim(),
-              data.category.trim(),
-              data.product_type.trim(),
-              data.price,
-              data.description || "",
-              id
-            ).run();
+              "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url) WHERE id=?"
+         data.name.trim(),
+data.category.trim(),
+data.product_type.trim(),
+data.price,
+data.description || "",
+data.image_url || null,
+id
 
             return Response.json({ success: true });
           }
