@@ -182,8 +182,8 @@ function addVariantRow() {
     '<input class="variant-color" placeholder="Example: Blue" required>' +
     '<label>Colour Photo</label>' +
     '<input class="variant-image" type="file" accept="image/*">' +
-    '<label>Sizes and Quantities</label>' +
-    '<input class="variant-sizes" placeholder="Example: S:5, M:10, L:8">' +
+    '<label>Options and Stock Quantities</label>' +
+    '<input class="variant-sizes" placeholder="Example: 4x4:5, Big:10, 2.50 m:8">' +
     '<button type="button" class="secondary remove-variant">Remove Colour</button>';
 
   row.querySelector(".remove-variant").addEventListener("click", () => {
@@ -537,6 +537,7 @@ if (url.pathname.startsWith("/api/products")) {
       ).all();
 
       const products = await Promise.all(result.results.map(async product => {
+        const isAdmin = await isLoggedIn(request, env);
         const colorResult = await env.DB.prepare(
           "SELECT id, color_name, image_url FROM product_colors WHERE product_id=?"
         ).bind(product.id).all();
@@ -546,7 +547,15 @@ if (url.pathname.startsWith("/api/products")) {
             "SELECT id, size_name, quantity FROM product_sizes WHERE color_id=?"
           ).bind(color.id).all();
 
-          return { ...color, sizes: sizeResult.results };
+          return {
+  ...color,
+  sizes: isAdmin
+    ? sizeResult.results
+    : sizeResult.results.map(size => ({
+        id: size.id,
+        size_name: size.size_name
+      }))
+};
         }));
 
         return { ...product, colors };
