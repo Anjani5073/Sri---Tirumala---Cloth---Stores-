@@ -629,7 +629,7 @@ return { ...publicProduct, colors };
         data.product_type.trim(),
         data.price,
         data.description || "",
-        data.image_url || null
+        data.image_url || null,
         Number.isInteger(data.stock_quantity) && data.stock_quantity >= 0
   ? data.stock_quantity
   : 0
