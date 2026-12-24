@@ -534,16 +534,15 @@ if (url.pathname.startsWith("/api/products")) {
   try {
     // GET: Products with colours, photos, sizes and quantities
     if (url.pathname === "/api/products" && request.method === "GET") {
-      const isAdmin = await isLoggedIn(request, env);
-      const result = await env.DB.prepare(
+       const isAdmin = await isLoggedIn(request, env);
+      const result = await env.DB.prepa
         "SELECT id, name, category, product_type, price, description, image_url, stock_quantity, created_at FROM products ORDER BY id DESC"
       ).all();
 
       const products = await Promise.all(result.results.map(async product => {
-        const isAdmin = await isLoggedIn(request, env);
-          "SELECT id, color_name, image_url FROM product_colors WHERE product_id=?"
-        ).bind(product.id).all();
-
+        const colorResult = await env.DB.prepare(
+  "SELECT id, color_name, image_url FROM product_colors WHERE product_id=?"
+).bind(product.id).all();
         const colors = await Promise.all(colorResult.results.map(async color => {
           const sizeResult = await env.DB.prepare(
             "SELECT id, size_name, quantity FROM product_sizes WHERE color_id=?"
