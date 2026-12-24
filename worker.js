@@ -535,7 +535,7 @@ if (url.pathname.startsWith("/api/products")) {
     // GET: Products with colours, photos, sizes and quantities
     if (url.pathname === "/api/products" && request.method === "GET") {
        const isAdmin = await isLoggedIn(request, env);
-      const result = await env.DB.prepa
+      const result = await env.DB.prepare(
         "SELECT id, name, category, product_type, price, description, image_url, stock_quantity, created_at FROM products ORDER BY id DESC"
       ).all();
 
