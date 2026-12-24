@@ -116,6 +116,7 @@ footer{background:var(--wine);color:#fff1dc;padding:25px 0;font:13px Arial}.foot
   <a href="https://wa.me/919441743923" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
 </span></div></footer>
 <script>
+
 async function displayProducts() {
   const grid = document.getElementById("productsGrid");
 
@@ -162,6 +163,43 @@ async function displayProducts() {
       description.textContent = product.description || "";
 
       card.append(name, category, price, description);
+
+      (product.colors || []).forEach(color => {
+        const colorSection = document.createElement("div");
+        colorSection.style.cssText = "margin-top:16px;padding-top:12px;border-top:1px solid #ead8c0";
+
+        const colorName = document.createElement("h4");
+        colorName.textContent = "Colour: " + color.color_name;
+        colorSection.appendChild(colorName);
+
+        if (color.image_url) {
+          const colorImage = document.createElement("img");
+          colorImage.src = color.image_url;
+          colorImage.alt = product.name + " - " + color.color_name;
+          colorImage.loading = "lazy";
+          colorImage.style.cssText = "width:100%;height:180px;object-fit:cover;border-radius:8px";
+          colorSection.appendChild(colorImage);
+        }
+
+        const sizeHeading = document.createElement("p");
+        sizeHeading.textContent = "Available Sizes & Quantities:";
+        colorSection.appendChild(sizeHeading);
+
+        if (color.sizes && color.sizes.length) {
+          color.sizes.forEach(size => {
+            const sizeInfo = document.createElement("p");
+            sizeInfo.textContent = size.size_name + " - " + size.quantity + " available";
+            colorSection.appendChild(sizeInfo);
+          });
+        } else {
+          const noSizes = document.createElement("p");
+          noSizes.textContent = "Size details coming soon.";
+          colorSection.appendChild(noSizes);
+        }
+
+        card.appendChild(colorSection);
+      });
+
       grid.appendChild(card);
     });
 
@@ -169,6 +207,7 @@ async function displayProducts() {
     grid.textContent = "Products are temporarily unavailable. Please try again later.";
   }
 }
+
 
 displayProducts();
 </script>
