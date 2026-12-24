@@ -292,6 +292,7 @@ async function loadProducts() {
         el("type").value = product.product_type;
         el("price").value = product.price;
         el("stockQuantity").value = product.stock_quantity ?? 0;
+        el("stockQuantity").value = product.stock_quantity ?? 0;
         el("description").value = product.description || "";
 
         const container = el("variantsContainer");
@@ -535,8 +536,9 @@ if (url.pathname.startsWith("/api/products")) {
   try {
     // GET: Products with colours, photos, sizes and quantities
     if (url.pathname === "/api/products" && request.method === "GET") {
+      const isAdmin = await isLoggedIn(request, env);
       const result = await env.DB.prepare(
-        "SELECT id, name, category, product_type, price, description, image_url, created_at FROM products ORDER BY id DESC"
+        "SELECT id, name, category, product_type, price, description, image_url, stock_quantity, created_at FROM products ORDER BY id DESC"
       ).all();
 
       const products = await Promise.all(result.results.map(async product => {
@@ -561,7 +563,12 @@ if (url.pathname.startsWith("/api/products")) {
 };
         }));
 
-        return { ...product, colors };
+        if (isAdmin) {
+  return { ...product, colors };
+}
+
+const { stock_quantity, ...publicProduct } = product;
+return { ...publicProduct, colors };
       }));
 
       return Response.json({ products });
@@ -615,7 +622,7 @@ if (url.pathname.startsWith("/api/products")) {
       }
 
       const result = await env.DB.prepare(
-        "INSERT INTO products (name, category, product_type, price, description, image_url) VALUES (?, ?, ?, ?, ?, ?)"
+       "INSERT INTO products (name, category, product_type, price, description, image_url, stock_quantity) VALUES (?, ?, ?, ?, ?, ?, ?)"
       ).bind(
         data.name.trim(),
         data.category.trim(),
@@ -623,6 +630,9 @@ if (url.pathname.startsWith("/api/products")) {
         data.price,
         data.description || "",
         data.image_url || null
+        Number.isInteger(data.stock_quantity) && data.stock_quantity >= 0
+  ? data.stock_quantity
+  : 0
       ).run();
 
       if (Array.isArray(data.colors)) {
@@ -648,15 +658,18 @@ if (url.pathname.startsWith("/api/products")) {
         }
 
         await env.DB.prepare(
-          "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url) WHERE id=?"
+        "UPDATE products SET name=?, category=?, product_type=?, price=?, description=?, image_url=COALESCE(?, image_url), stock_quantity=? WHERE id=?"
         ).bind(
           data.name.trim(),
           data.category.trim(),
           data.product_type.trim(),
           data.price,
-          data.description || "",
-          data.image_url || null,
-          id
+         data.description || "",
+data.image_url || null,
+Number.isInteger(data.stock_quantity) && data.stock_quantity >= 0
+  ? data.stock_quantity
+  : 0,
+id
         ).run();
 
         if (Array.isArray(data.colors)) {
