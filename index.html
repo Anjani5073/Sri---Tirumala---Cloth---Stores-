@@ -181,24 +181,17 @@ async function displayProducts() {
           colorSection.appendChild(colorImage);
         }
 
-        const sizeHeading = document.createElement("p");
-        sizeHeading.textContent = "Available Sizes & Quantities:";
-        colorSection.appendChild(sizeHeading);
+       if (color.sizes && color.sizes.length > 0) {
+  const sizeHeading = document.createElement("p");
+  sizeHeading.textContent = "Available Sizes:";
+  colorSection.appendChild(sizeHeading);
 
-        if (color.sizes && color.sizes.length) {
-          color.sizes.forEach(size => {
-            const sizeInfo = document.createElement("p");
-            sizeInfo.textContent = size.size_name + " - " + size.quantity + " available";
-            colorSection.appendChild(sizeInfo);
-          });
-        } else {
-          const noSizes = document.createElement("p");
-          noSizes.textContent = "Size details coming soon.";
-          colorSection.appendChild(noSizes);
-        }
-
-        card.appendChild(colorSection);
-      });
+  color.sizes.forEach(size => {
+    const sizeInfo = document.createElement("p");
+    sizeInfo.textContent = size.size_name;
+    colorSection.appendChild(sizeInfo);
+  });
+}
 
       grid.appendChild(card);
     });
