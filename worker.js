@@ -241,6 +241,7 @@ async function uploadProductImage(file) {
 function resetForm() {
   editingId = null;
   el("productForm").reset();
+  el("variantsContainer").replaceChildren();
   el("formTitle").textContent = "Add New Product";
   el("saveButton").textContent = "Add Product";
   el("cancelEdit").hidden = true;
@@ -284,14 +285,36 @@ async function loadProducts() {
 
       edit.addEventListener("click", () => {
         editingId = product.id;
+
         el("name").value = product.name;
         el("category").value = product.category;
         el("type").value = product.product_type;
         el("price").value = product.price;
         el("description").value = product.description || "";
+
+        const container = el("variantsContainer");
+        container.replaceChildren();
+
+        (product.colors || []).forEach(color => {
+          addVariantRow();
+
+          const variantRow = container.lastElementChild;
+
+          variantRow.querySelector(".variant-color").value = color.color_name;
+
+          const sizes = (color.sizes || []).map(size =>
+            size.size_name + ":" + size.quantity
+          ).join(", ");
+
+          variantRow.querySelector(".variant-sizes").value = sizes;
+
+          variantRow.dataset.existingImage = color.image_url || "";
+        });
+
         el("formTitle").textContent = "Edit Product";
         el("saveButton").textContent = "Update Product";
         el("cancelEdit").hidden = false;
+
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
 
@@ -315,6 +338,7 @@ async function loadProducts() {
       row.appendChild(actions);
       tbody.appendChild(row);
     });
+
   } catch (error) {
     message.textContent = error.message;
   }
@@ -337,12 +361,11 @@ el("productForm").addEventListener("submit", async event => {
         throw new Error("Please enter a colour name.");
       }
 
-      let imageUrl = null;
+     let imageUrl = row.dataset.existingImage || null;
 
-      if (imageFile) {
-        imageUrl = await uploadProductImage(imageFile);
-      }
-
+if (imageFile) {
+  imageUrl = await uploadProductImage(imageFile);
+}
       const sizes = [];
 
       if (sizesText) {
@@ -376,8 +399,8 @@ el("productForm").addEventListener("submit", async event => {
       price: Number(el("price").value),
       description: el("description").value.trim(),
       image_url: el("productImage").files[0]
-        ? await uploadProductImage(el("productImage").files[0])
-        : null,
+  ? await uploadProductImage(el("productImage").files[0])
+  : (editingId ? undefined : null),
       colors: colors
     };
 
