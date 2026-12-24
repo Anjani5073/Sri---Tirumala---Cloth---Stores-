@@ -136,6 +136,7 @@ th{background:#f3e9df;color:#70252d}
 </select>
 <input id="type" placeholder="Product type (e.g. Sarees, Shirting)" required>
 <input id="price" type="number" min="0" step="0.01" placeholder="Price in ₹" required>
+<input id="stockQuantity" type="number" min="0" step="1" placeholder="General stock quantity (optional)">
 <label style="grid-column:1/-1">
   Product Photo
   <input id="productImage" type="file" accept="image/*">
@@ -290,6 +291,7 @@ async function loadProducts() {
         el("category").value = product.category;
         el("type").value = product.product_type;
         el("price").value = product.price;
+        el("stockQuantity").value = product.stock_quantity ?? 0;
         el("description").value = product.description || "";
 
         const container = el("variantsContainer");
@@ -397,6 +399,7 @@ if (imageFile) {
       category: el("category").value,
       product_type: el("type").value.trim(),
       price: Number(el("price").value),
+      stock_quantity: Number(el("stockQuantity").value || 0),
       description: el("description").value.trim(),
       image_url: el("productImage").files[0]
   ? await uploadProductImage(el("productImage").files[0])
