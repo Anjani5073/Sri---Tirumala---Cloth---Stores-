@@ -180,7 +180,7 @@ function addVariantRow() {
 
  row.innerHTML =
     '<label>Colour Name</label>' +
-    '<input class="variant-color" placeholder="Example: Blue" required>' +
+    '<input class="variant-color" placeholder="Example: Blue">' +
     '<label>Colour Photo</label>' +
     '<input class="variant-image" type="file" accept="image/*">' +
     '<label>Options and Stock Quantities</label>' +
@@ -292,7 +292,6 @@ async function loadProducts() {
         el("type").value = product.product_type;
         el("price").value = product.price;
         el("stockQuantity").value = product.stock_quantity ?? 0;
-        el("stockQuantity").value = product.stock_quantity ?? 0;
         el("description").value = product.description || "";
 
         const container = el("variantsContainer");
@@ -359,10 +358,9 @@ el("productForm").addEventListener("submit", async event => {
       const colorName = row.querySelector(".variant-color").value.trim();
       const imageFile = row.querySelector(".variant-image").files[0];
       const sizesText = row.querySelector(".variant-sizes").value.trim();
-
-      if (!colorName) {
-        throw new Error("Please enter a colour name.");
-      }
+if (!colorName && !imageFile && !sizesText) {
+  continue;
+}
 
      let imageUrl = row.dataset.existingImage || null;
 
@@ -543,7 +541,6 @@ if (url.pathname.startsWith("/api/products")) {
 
       const products = await Promise.all(result.results.map(async product => {
         const isAdmin = await isLoggedIn(request, env);
-        const colorResult = await env.DB.prepare(
           "SELECT id, color_name, image_url FROM product_colors WHERE product_id=?"
         ).bind(product.id).all();
 
@@ -581,15 +578,13 @@ return { ...publicProduct, colors };
     // Save colour and size information
     async function saveVariants(productId, variants) {
       for (const color of variants) {
-        if (!color.color_name?.trim()) {
-          throw new Error("Every colour needs a name.");
-        }
+       const colorName = color.color_name?.trim() || "Standard";
 
         const result = await env.DB.prepare(
           "INSERT INTO product_colors (product_id, color_name, image_url) VALUES (?, ?, ?)"
         ).bind(
           productId,
-          color.color_name.trim(),
+          colorName,
           color.image_url || null
         ).run();
 
