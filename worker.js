@@ -367,32 +367,30 @@ if (!colorName && !imageFile && !sizesText) {
 if (imageFile) {
   imageUrl = await uploadProductImage(imageFile);
 }
-      const sizes = [];
+     const sizes = [];
 
-      if (sizesText) {
-        const entries = sizesText.split(",");
+if (sizesText) {
+  const entries = sizesText.split(",");
 
-        for (const entry of entries) {
-          const parts = entry.split(":");
+  for (const entry of entries) {
+    const parts = entry.split(":");
+    const quantity = Number(parts[1]?.trim());
 
-          if (parts.length !== 2 || !parts[0].trim() || !/^\d+$/.test(parts[1].trim())) {
-            throw new Error("Enter sizes like S:5, M:10, L:8.");
-          }
-
-          sizes.push({
-            size_name: parts[0].trim(),
-            quantity: Number(parts[1].trim())
-          });
-        }
-      }
-
-      colors.push({
-        color_name: colorName,
-        image_url: imageUrl,
-        sizes: sizes
-      });
+    if (
+      parts.length !== 2 ||
+      !parts[0].trim() ||
+      !Number.isFinite(quantity) ||
+      quantity < 0
+    ) {
+      throw new Error("Enter valid options and quantities, like M:10, L:8, 2.50 m:2.85.");
     }
 
+    sizes.push({
+      size_name: parts[0].trim(),
+      quantity: quantity
+    });
+  }
+}
     const product = {
       name: el("name").value.trim(),
       category: el("category").value,
