@@ -588,7 +588,7 @@ return { ...publicProduct, colors };
         const colorId = result.meta.last_row_id;
 
         for (const size of (color.sizes || [])) {
-          if (!size.size_name?.trim() || !Number.isInteger(size.quantity) || size.quantity < 0) {
+         if (!size.size_name?.trim() || !Number.isFinite(size.quantity) || size.quantity < 0) {
             throw new Error("Enter valid sizes and quantities.");
           }
 
