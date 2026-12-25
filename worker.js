@@ -622,7 +622,7 @@ return { ...publicProduct, colors };
         data.price,
         data.description || "",
         data.image_url || null,
-        Number.isInteger(data.stock_quantity) && data.stock_quantity >= 0
+        Number.isFinite(data.stock_quantity) && data.stock_quantity >= 0
   ? data.stock_quantity
   : 0
       ).run();
@@ -658,7 +658,7 @@ return { ...publicProduct, colors };
           data.price,
          data.description || "",
 data.image_url || null,
-Number.isInteger(data.stock_quantity) && data.stock_quantity >= 0
+Number.isFinite(data.stock_quantity) && data.stock_quantity >= 0
   ? data.stock_quantity
   : 0,
 id
