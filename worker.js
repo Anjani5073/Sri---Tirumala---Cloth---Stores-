@@ -136,7 +136,7 @@ th{background:#f3e9df;color:#70252d}
 </select>
 <input id="type" placeholder="Product type (e.g. Sarees, Shirting)" required>
 <input id="price" type="number" min="0" step="0.01" placeholder="Price in ₹" required>
-<input id="stockQuantity" type="number" min="0" step="1" placeholder="General stock quantity (optional)">
+<input id="stockQuantity" type="number" min="0" step="0.01" placeholder="General stock quantity (optional)">
 <label style="grid-column:1/-1">
   Product Photo
   <input id="productImage" type="file" accept="image/*">
