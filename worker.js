@@ -391,6 +391,12 @@ if (sizesText) {
     });
   }
 }
+      colors.push({
+        color_name: colorName,
+        image_url: imageUrl,
+        sizes: sizes
+      });
+    }
     const product = {
       name: el("name").value.trim(),
       category: el("category").value,
